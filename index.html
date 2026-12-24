@@ -157,6 +157,7 @@ nav [aria-current]{color:var(--ink);font-weight:700}
 nav{display:grid;grid-template-columns:1fr 1fr 60px 1fr 1fr;width:100%;max-width:660px;margin:0 auto;padding-left:6px;padding-right:6px}nav button{max-width:none;white-space:nowrap}@media(max-width:369px){nav button{font-size:12.5px}}
 nav #sw{flex:none;padding:0;justify-self:center;align-self:center;width:52px;height:50px;min-height:0;display:grid;place-items:center;color:var(--ink)}
 .mo{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;overflow:visible;animation:hop .5s ease-out}.mo g{fill:currentColor;stroke:none;transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+.plate{position:relative}.chk{position:absolute;right:2px;bottom:12px;font-size:14px;color:var(--ink);background:var(--tint);padding:6px 0 6px 10px;text-underline-offset:4px}.b .lk{border:0;background:none;padding:0;min-height:0;font-size:15px;color:inherit;text-decoration:underline;float:right}
 .imsg{background:var(--ink);color:var(--bg);padding:12px 14px;margin:0 0 16px;overflow-wrap:anywhere}
 #pick{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;background:var(--bg);border:1px solid var(--ink)}#pick[hidden]{display:none}
 #pick button{border:0;background:none;width:104px;min-height:88px;padding:10px 4px;display:grid;justify-items:center;align-content:center;gap:6px;font-size:14px;color:var(--ink);white-space:nowrap}#pick button+button{border-left:1px solid var(--line)}#pick .on{background:var(--ink);color:var(--bg);font-weight:700}
@@ -1704,7 +1705,7 @@ label{display:block;font-weight:500;margin:12px 0}label>*{margin-top:5px;font-we
 [9001102,"Boyfriend of the Dead","Boyfriend of the Dead","","",0,0,336,4,8.1,[2],"WEBTOON",1,"",336,""],
 [85155,"The Gamer","The Gamer","더 게이머","m/b85155-HtYBpaLAa9E7.jpg",2013,0,510,4,6.6,[0,1,4,23],"WEBTOON",0,"#2DD958",510,"The Gamer"],
 [125636,"The Max Level Hero Strikes Back!","Mallep Yeongungnim Kkeseo Gwihwan Hasinda!","만렙 영웅님 께서 귀환 하신다!","bx125636-g0gkyLZbo3Tz.png",2020,0,258,4,7.1,[0,1,4],"Corée",1,"#f1d6c9",258,"Mallep Yeongungnim Kkeseo Gwihwan Hasinda! Max Level Hero is Making a Comeback! The Max Level Hero has Returned! Max Level Hero Saishuu Level Eiyuu no go Kikan"],
-[9000961,"My Dear Cold-Blooded King","My Dear Cold-Blooded King","","",0,0,0,4,8.1,[7],"WEBTOON",0,"",40,""],
+[9000961,"My Dear Cold-Blooded King","My Dear Cold-Blooded King","","",2017,0,161,4,8.1,[7],"WEBTOON",0,"",161,""],
 [86707,"Tales of Demons and Gods","Yao Shen Ji","妖神记","bx86707-QD3UyAOHUEaT.jpg",2015,0,538,4,7.7,[0,1,4,7,23,24],"Chine",1,"#e4ae50",538,"Yao Shen Ji Tales of Demons & Gods TODAG Una Vida Del Demonio Cuentos de Demonios y Dioses Historias De Dioses Y Demonios"],
 [116633,"To Love Your Enemy","Wonsureul Saranghara","원수를 사랑하라","bx116633-mwbZoHUX8gtM.jpg",2019,0,102,4,6.9,[3,7],"WEBTOON",0,"",102,"Wonsureul Saranghara Love Your Enemies Amar a tu enemigo"],
 [152128,"The Novel's Extra","Soseol Sok Extra","소설 속 엑스트라","bx152128-hk1Dq8zlEPVn.png",2022,0,184,4,7.7,[0,1,3,4,13,17],"Corée",1,"#5d86f1",184,"Soseol Sok Extra The Novel's Extra (2022) The Novel's Extra (Remake) The Ghost Writing Hero"],
@@ -4742,7 +4743,7 @@ let ref=null,tm=0,writing=false,dirty=false;
 let mir=0;
 // Copie de secours : un navigateur peut perdre localStorage quand l'app est ouverte comme un simple fichier.
 function mirror(){clearTimeout(mir);mir=setTimeout(()=>iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{}),60)}
-async function recover(){try{const o=await idb(PX()+'S');if(o&&merge(JSON.parse(o)))store.set(KEY,S);const u=await idb(PX()+'ui');if(u&&!store.get(KEY+'ui')){Object.assign(ui,JSON.parse(u));saveUi()}}catch{}}
+async function recover(){try{const o=await idb(PX()+'S');if(o&&merge(JSON.parse(o)))store.set(KEY,S);const u=await idb(PX()+'ui');if(u&&!store.get(KEY+'ui')){Object.assign(ui,JSON.parse(u));saveUi()}return true}catch{return false}}
 function save(){store.set(KEY,S);mirror();dirty=true;clearTimeout(tm);tm=setTimeout(push,1200)}
 async function push(){if(!ref||writing||!dirty)return;writing=true;dirty=false;try{await ref.set({v:1,json:JSON.stringify(S)})}catch{dirty=true}writing=false;if(dirty){clearTimeout(tm);tm=setTimeout(push,5000)}}
 async function cloud(){if(!window.claude?.use)return;const tok=wtok;try{const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=user&&await user.id();if(!db||!id)return;
@@ -4754,8 +4755,11 @@ async function cloud(){if(!window.claude?.use)return;const tok=wtok;try{const [d
 
 /* ---------- Pack hors ligne : affiches et résumés gardés dans le téléphone (IndexedDB) ---------- */
 const pack={ids:new Set()};let dbp;
-const odb=()=>dbp??=new Promise((ok,ko)=>{const q=indexedDB.open('dejavu',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>{dbp=null;ko(q.error)}});
-const idb=async k=>{const d=await odb();return new Promise((ok,ko)=>{const q=d.transaction('p').objectStore('p').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})};
+const odb=()=>dbp??=new Promise((ok,ko)=>{const q=indexedDB.open('dejavu',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>{const d=q.result;d.onclose=()=>{dbp=null};d.onversionchange=()=>{d.close();dbp=null};ok(d)};q.onerror=()=>{dbp=null;ko(q.error)}});
+// Safari laisse parfois une lecture sans réponse : au-delà du délai, on abandonne et on rouvrira la base.
+const lim=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(Error('lent')),ms))]);
+const idb=k=>lim(idb0(k),1500).catch(e=>{dbp=null;throw e});
+const idb0=async k=>{const d=await odb();return new Promise((ok,ko)=>{const q=d.transaction('p').objectStore('p').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})};
 const iput=async rows=>{const d=await odb();return new Promise((ok,ko)=>{const t=d.transaction('p','readwrite'),s=t.objectStore('p');rows.forEach(([k,v])=>s.put(v,k));t.oncomplete=()=>ok();t.onerror=t.onabort=()=>ko(t.error)})};
 async function loadPack(){try{pack.ids=new Set(await idb('ids')||[])}catch{}}
 // Fichier : « DJV1 », taille de l'index (4 octets), index JSON, puis les images à la suite.
@@ -4801,14 +4805,24 @@ function tvmaze(x){if(x.id in kits)return Promise.resolve(kits[x.id]);const tok=
  if(m){u=m.image?.original||0;const t=plainText(m.summary||'').trim();if(t&&tok===wtok&&!x.syn){sums[x.id]=t;store.set(KEY+'sum',sums)}}}catch{return 0}if(tok===wtok){kits[x.id]=u;store.set(KEY+'kit',kits)}return u})}
 const late=i=>{const x=by[i.dataset.k];delete i.dataset.k;i.dataset.kt=1;if(!x)return i.remove();(K?tvmaze:kitsu)(x).then(u=>u&&/^https:\/\/(media\.kitsu\.(app|io)|static\.tvmaze\.com)\//.test(u)?(i.src=K&&i.closest('.mini,#cube')?small(u):u,K&&!known(x)&&x===cur&&getColors([x])):i.remove())};
 const url=(x,l)=>K?'https://image.tmdb.org/t/p/'+(l?'w500/':'w185/')+x.img:W?'https://s4.anilist.co/file/anilistcdn/media/manga/cover/'+(x.img.startsWith('m/')?'medium/'+x.img.slice(2):(l?'large/':'medium/')+x.img):'https://cdn.myanimelist.net/images/anime/'+(l?x.img.replace(/\.(\w+)$/,'l.$1'):x.img);
+// Images choisies par l'utilisatrice : gardées sur l'appareil, par monde.
+let mine=new Map();
+const mkey=id=>'c'+PX()+':'+id;
+async function loadMine(){const tok=wtok,ids=await idb('mine'+PX()).catch(()=>[])||[],m=new Map();for(const i of ids){const b=await idb(mkey(i)).catch(()=>null);if(b&&by[i]){m.set(i,URL.createObjectURL(new Blob([b],{type:'image/jpeg'})));if(cols[i])by[i].c=cols[i]}}if(tok===wtok)mine=m}
+function pickImg(id){const f=document.createElement('input');f.type='file';f.accept='image/*';f.id='pimg';f.hidden=true;document.body.append(f);f.onchange=async()=>{const file=f.files[0];f.remove();if(!file)return;const tok=wtok;
+  try{const u=URL.createObjectURL(file),im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=ko;im.src=u});const k=document.createElement('canvas'),s=Math.min(1,700/Math.max(im.naturalWidth,im.naturalHeight*.7));k.width=Math.round(im.naturalWidth*s);k.height=Math.round(im.naturalHeight*s);k.getContext('2d').drawImage(im,0,0,k.width,k.height);URL.revokeObjectURL(u);
+   const b=await new Promise(ok=>k.toBlob(ok,'image/jpeg',.85));if(tok!==wtok)return;const buf=await b.arrayBuffer();mine.set(id,URL.createObjectURL(b));const avant=await idb('mine'+PX()).catch(()=>[])||[];await iput([[mkey(id),buf],['mine'+PX(),[...new Set([...avant,...mine.keys()])]]]);
+   try{cols[id]=await blobColor(b);by[id].c=cols[id];store.set(KEY+'col',cols)}catch{}
+   if(D.open)dAnime(id);render()}catch{open('<h2>Image refusée</h2><p>Je n’ai pas réussi à garder cette image. Essaie avec une capture d’écran, ou libère un peu de place sur ton téléphone.</p>')}};f.click()}
+async function dropImg(id){mine.delete(id);await iput([['mine'+PX(),[...mine.keys()]],[mkey(id),null]]).catch(()=>{});if(D.open)dAnime(id);render()}
 function cover(x,big){const n=x.t.length,s=big?(n<12?58:n<26?44:32):(n<14?19:n<34?16:14);
- return `<span class="cov" style="--k:${dark(col(x))};--s:${s}px"><span class="jp">${esc(x.t)}</span>${POSTERS?`<img alt="" draggable="false" ${!x.img?`data-k="${x.id}"`:pack.ids.has(x.id)?`data-p="${x.id}"`:`data-i="${x.id}" ${big?'':'loading="lazy"'} src="${url(x,big)}" data-s="${big?url(x):''}"`}>`:''}</span>`}
+ return `<span class="cov" style="--k:${dark(col(x))};--s:${s}px"><span class="jp">${esc(x.t)}</span>${POSTERS?mine.has(x.id)?`<img alt="" draggable="false" src="${mine.get(x.id)}">`:`<img alt="" draggable="false" ${!x.img?`data-k="${x.id}"`:pack.ids.has(x.id)?`data-p="${x.id}"`:`data-i="${x.id}" ${big?'':'loading="lazy"'} src="${url(x,big)}" data-s="${big?url(x):''}"`}>`:''}</span>`}
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG')return;if(i.dataset.s){i.src=i.dataset.s;i.dataset.s=''}else if((W||K)&&i.dataset.i&&!i.dataset.kt){i.dataset.k=i.dataset.i;late(i)}else i.remove()},true);
 const info=x=>W?[x.ep?x.ep+' chapitre'+(x.ep>1?'s':''):x.es?'environ '+x.es+' chapitres':'',x.on?'en cours':'terminé',x.y||'',x.st].filter(Boolean).join(' · '):[x.film?'Film':x.ep?x.ep+' épisode'+(x.ep>1?'s':'')+(x.on?' (en cours)':''):'Série',x.y,x.st].filter(Boolean).join(' · ');
 const sub=x=>x.ro!==x.t?x.ro+(x.y?' · '+x.y:''):info(x);
 const page0=x=>K?(x.id<9e6?'https://www.themoviedb.org/tv/'+x.id:'https://www.tvmaze.com/search?q='+encodeURIComponent(x.t)):!W?'https://myanimelist.net/anime/'+x.id:x.id>9e6?'https://www.webtoons.com/episodeList?titleNo='+(x.id-9e6):x.id>8.9e6?'https://anilist.co/search/manga?search='+encodeURIComponent(x.t):'https://anilist.co/manga/'+x.id;
-const face=(x,d)=>`<div class="in"><div class="f">${cover(x,true)}<div class="plate"><h2>${esc(x.t)}</h2><small>${esc(sub(x))}</small></div><span class="st r">${esc(d.r)}</span><span class="st l">${esc(d.l)}</span></div>
-<div class="b"><h3>${esc(x.t)}</h3><p class="meta">${esc(info(x))}${x.n?' · note '+String(x.n).replace('.',','):''}<br>${x.g.map(i=>GEN[i]).join(', ')}</p><div class="txt"><p class="sum"></p>${POSTERS?'<button class="tr" style="margin-top:10px" hidden>Traduire en français</button>':''}</div><p class="meta"><a style="color:inherit" target="_blank" rel="noopener" href="${page0(x)}">Voir la fiche ${K?(x.id<9e6?'TMDB':'TVmaze'):W?(x.id>9e6?'WEBTOON':'AniList'):'MyAnimeList'}</a></p></div></div>`;
+const face=(x,d)=>`<div class="in"><div class="f">${cover(x,true)}<div class="plate"><h2>${esc(x.t)}</h2><small>${esc(sub(x))}</small>${W&&POSTERS&&!x.img&&x.id>=9e6&&!mine.has(x.id)?`<a class="chk" target="_blank" rel="noopener" href="${page0(x)}">Voir sur WEBTOON</a>`:''}</div><span class="st r">${esc(d.r)}</span><span class="st l">${esc(d.l)}</span></div>
+<div class="b"><h3>${esc(x.t)}</h3><p class="meta">${esc(info(x))}${x.n?' · note '+String(x.n).replace('.',','):''}<br>${x.g.map(i=>GEN[i]).join(', ')}</p><div class="txt"><p class="sum"></p>${POSTERS?'<button class="tr" style="margin-top:10px" hidden>Traduire en français</button>':''}</div><p class="meta"><a style="color:inherit" target="_blank" rel="noopener" href="${page0(x)}">Voir la fiche ${K?(x.id<9e6?'TMDB':'TVmaze'):W?(x.id>9e6?'WEBTOON':'AniList'):'MyAnimeList'}</a>${POSTERS?` <button class="lk" data-img="${x.id}">Changer l’image</button>`:''}</p></div></div>`;
 
 /* ---------- Résumés ---------- */
 let sums=store.get(KEY+'sum')||{};let ask;
@@ -5027,7 +5041,7 @@ function dDecks(){open(`<h2>Que veux-tu trier ?</h2>${decks().map(d=>{const s=d.
 const gens=()=>GEN.map((g,i)=>[''+i,g]).filter(([i])=>A.some(x=>x.g.includes(+i)));
 function dFil(){const f=ui.fil,o=(a,v)=>a.map(([k,n])=>`<option value="${k}" ${k===(v||'')?'selected':''}>${n}</option>`).join('');
  open(`<h2>Filtres</h2><label ${K?'hidden':''}>Format<select id="ftype">${o(W?[['','Tous'],['fin','Terminés'],['cours','En cours']]:[['','Séries et films'],['serie','Séries'],['film','Films']],f.type)}</select></label><label>Genre<select id="fg">${o([['','Tous'],...gens()],f.g)}</select></label><label>Époque<select id="fdec">${o([['','Toutes'],['2020','Années 2020'],['2010','Années 2010'],['2000','Années 2000'],['1990','Années 90'],['old','Avant 1990']],f.dec)}</select></label><label>Ordre<select id="ford">${o([['','Les plus connus d’abord'],['rnd','Au hasard']],f.ord)}</select></label><button class="pri" id="fok">Appliquer</button> <button id="fno">Tout effacer</button>`)}
-function dAnime(id){const x=by[id];open(`<h2>${esc(x.t)}</h2><p class="meta">${x.ro!==x.t?esc(x.ro)+'<br>':''}${esc(info(x))}<br>${x.g.map(i=>GEN[i]).join(', ')}</p>${decks().filter(d=>inSrc(d,id)||(d.id==='envie'&&ans('vu',id)!==1)).map(d=>`<div class="seg">${[[-1,d.l],[1,d.r]].map(([v,n])=>`<button data-set="${esc(d.id)}|${v}|${id}" class="${ans(d.id,id)===v?'on':''}" aria-pressed="${ans(d.id,id)===v}">${esc(n)}</button>`).join('')}</div>`).join('')}${ans('vu',id)===1&&!x.film&&(W||x.ep>1)?`<form id="ef" data-i="${id}"><h3>Où en es-tu ?</h3><p class="say" id="est" role="status">${part(x)?`${W?'Arrêtée au chapitre':'Arrêtée à l’épisode'} ${part(x)}${x.ep?' sur '+x.ep:''}.`:(x.on?'À jour':W?'Lu en entier':'Vu en entier')+(x.ep?' : '+x.ep+(W?' chapitres':' épisodes'):'')+'.'}</p><label>${W?'Je me suis arrêtée au chapitre':'Je me suis arrêtée à l’épisode'}<input id="en" type="number" inputmode="numeric" min="1" ${x.ep?`max="${x.ep}"`:''} value="${part(x)||''}" placeholder="${W?'87, par exemple':K?`1 à ${x.ep}`:`1 à ${x.ep}, toutes saisons à la suite`}"></label><p><button class="pri">Enregistrer</button> ${part(x)?`<button type="button" id="eall" data-i="${id}">${x.on?'Je suis à jour':(W?'J’ai tout lu':'J’ai tout vu')}</button>`:''}</p></form>`:''}<button id="dsum" data-i="${id}">Lire le résumé</button><p class="sum"></p>`)}
+function dAnime(id){const x=by[id];open(`<h2>${esc(x.t)}</h2><p class="meta">${x.ro!==x.t?esc(x.ro)+'<br>':''}${esc(info(x))}<br>${x.g.map(i=>GEN[i]).join(', ')}</p>${decks().filter(d=>inSrc(d,id)||(d.id==='envie'&&ans('vu',id)!==1)).map(d=>`<div class="seg">${[[-1,d.l],[1,d.r]].map(([v,n])=>`<button data-set="${esc(d.id)}|${v}|${id}" class="${ans(d.id,id)===v?'on':''}" aria-pressed="${ans(d.id,id)===v}">${esc(n)}</button>`).join('')}</div>`).join('')}${ans('vu',id)===1&&!x.film&&(W||x.ep>1)?`<form id="ef" data-i="${id}"><h3>Où en es-tu ?</h3><p class="say" id="est" role="status">${part(x)?`${W?'Arrêtée au chapitre':'Arrêtée à l’épisode'} ${part(x)}${x.ep?' sur '+x.ep:''}.`:(x.on?'À jour':W?'Lu en entier':'Vu en entier')+(x.ep?' : '+x.ep+(W?' chapitres':' épisodes'):'')+'.'}</p><label>${W?'Je me suis arrêtée au chapitre':'Je me suis arrêtée à l’épisode'}<input id="en" type="number" inputmode="numeric" min="1" ${x.ep?`max="${x.ep}"`:''} value="${part(x)||''}" placeholder="${W?'87, par exemple':K?`1 à ${x.ep}`:`1 à ${x.ep}, toutes saisons à la suite`}"></label><p><button class="pri">Enregistrer</button> ${part(x)?`<button type="button" id="eall" data-i="${id}">${x.on?'Je suis à jour':(W?'J’ai tout lu':'J’ai tout vu')}</button>`:''}</p></form>`:''}<button id="dsum" data-i="${id}">Lire le résumé</button> ${POSTERS?`<button data-img="${id}">Changer l’image</button>${mine.has(id)?` <button data-noimg="${id}">Remettre l’ancienne</button>`:''}`:''}<p class="sum"></p>`)}
 
 /* ---------- Importer un code ---------- */
 function dImp(){open(`<h2>Coller un code</h2><p class="imsg" id="ims" role="status" hidden></p><p>Copie ton code, puis touche ce bouton. Si ton téléphone demande, choisis « Coller ».</p><button class="pri" id="impc" style="width:100%;min-height:54px">Coller et importer</button><p style="margin:18px 0 6px">Ou colle-le ici, l’import démarre tout seul :</p><textarea id="cin" rows="3" aria-label="Code" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea><p><button id="impok">Importer</button></p><p class="meta">Tes swipes actuels sont gardés, le code s’y ajoute.</p>`)}
@@ -5094,13 +5108,13 @@ async function duoImg(){const P=pal,{pc,com}=compat(P),k=document.createElement(
 function openPal(q){pal=q;if(D.open)D.close();page='recap';render();$('main').scrollTop=0}
 
 /* ---------- Navigation et clics ---------- */
-function render(){if(!A.length)return;for(const p of ['swipe','dice','lists','recap'])$('#'+p).hidden=p!==page;document.querySelectorAll('nav button').forEach(b=>b.dataset.p===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+function render(){if(!A.length){const e=$('[data-re0]');if(e&&!e.disabled)e.click();return}for(const p of ['swipe','dice','lists','recap'])$('#'+p).hidden=p!==page;document.querySelectorAll('nav button').forEach(b=>b.dataset.p===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(page!=='swipe'&&page!=='dice')tint(null);page==='swipe'?drawSwipe():page==='dice'?drawDice():page==='lists'?drawLists():drawRecap()}
 function start(id,re){ui.deck=id;ui.revOn=!!re;saveUi();page='swipe';$('#nudge').hidden=true;if(D.open)D.close();render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(b?.id==='sw'){if(!rolling&&!swT)picker($('#pick').hidden);return}picker(false);if(!b){if(e.target===D)D.close();return}const s=b.dataset;
  if(s.w){if(!rolling&&!swT&&s.w!==(PX()||'a'))goWorld(s.w);return}
  if(s.p){recapPlay=s.p==='recap';pal=null;page=s.p;render();if(s.p==='recap')$('main').scrollTop=0}else if('x' in s)D.close();else if(s.go)start(s.go);else if(s.re)review(s.re);else if(s.pal){const q=readPal(ui.pals[s.pal].code);if(q)openPal(q)}else if(s.unpal){ui.pals.splice(+s.unpal,1);saveUi();dPal()}
- else if(s.l){list=s.l;shown=60;drawLists()}else if(s.a)dAnime(+s.a);
+ else if(s.re0){b.disabled=true;b.textContent='Chargement…';world(s.re0)}else if(s.img)pickImg(+s.img);else if(s.noimg)dropImg(+s.noimg);else if(s.l){list=s.l;shown=60;drawLists()}else if(s.a)dAnime(+s.a);
  else if(s.set){const [d,v,id]=s.set.split('|');if(d==='envie'&&ans('vu',id)!==-1)put('vu',id,-1);put(d,id,ans(d,id)===+v?0:+v);dAnime(+id);render()}
  else if(s.del){if(b.textContent==='×'){b.textContent='Supprimer ?';return}S.d[s.del]={del:1,t:Date.now()};if(ui.rev?.k.startsWith(s.del+'|')){ui.rev=null;ui.revOn=false}if(ui.deck===s.del)ui.deck='vu';save();render();dDecks()}
  else switch(b.id){
@@ -5150,6 +5164,11 @@ function goWorld(w){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
  const b=$('#sw').getBoundingClientRect(),f=document.createElement('div');f.id='flash';f.setAttribute('aria-hidden','true');f.innerHTML=MO[w]+LIEU[w];f.style.cssText=`background:${TON[w]};--x:${b.x+b.width/2}px;--y:${b.y+b.height/2}px`;document.body.append(f);
  swT=setTimeout(()=>{world(w)},340);setTimeout(()=>{f.remove();swT=0},960)}
 const CAT={};
+async function getCat(w){const e={a:window.DATA,w:window.WDATA,k:window.KDATA}[w];if(e)return e;let err;
+ for(let i=0;i<3;i++){try{const r=await lim(fetch({a:'anime.json',w:'webtoon.json',k:'drama.json'}[w],i?{cache:'reload'}:{}),20000);if(!r.ok)throw Error('réponse '+r.status);return await r.json()}catch(e){err=e;await new Promise(ok=>setTimeout(ok,500*(i+1)))}}throw err}
+// Échec : message clair, bouton pour réessayer, et les autres mondes restent accessibles.
+function broken(w,e){A=[];by={};for(const p of ['dice','lists','recap'])$('#'+p).hidden=true;page='swipe';$('#swipe').hidden=false;$('#hold').hidden=true;$('#left').textContent='';for(const b of ['#bL','#bR','#bF','#bS','#bU'])$(b).disabled=true;$('#done').hidden=false;
+ $('#done').innerHTML=`<h2>${LIEU[w]} n’a pas chargé</h2><p>Tes swipes sont en sécurité. Vérifie ta connexion, puis réessaie.</p><button class="pri" data-re0="${w}">Réessayer</button><p class="meta">${esc(e?.message||'')}</p>`}
 async function world(w){
  // On termine d'abord les sauvegardes du monde qu'on quitte.
  if(A.length){clearTimeout(mir);iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{});clearTimeout(tm);if(ref&&dirty)ref.set({v:1,json:JSON.stringify(S)}).catch(()=>{})}
@@ -5157,13 +5176,14 @@ async function world(w){
  $('#sw').innerHTML=MO[w];$('#sw').setAttribute('aria-label','Changer de monde, tu es dans '+LIEU[w]);
  KEY=W?'dejalu1':K?'dejak1':'dejavu1';S=Object.assign({a:{},d:{},e:{}},store.get(KEY));if(MK())S.w=MK();ui=Object.assign({deck:'vu',fil:{},nudged:0},store.get(KEY+'ui'));cols=Object.assign({},store.get(KEY+'col'));sums=store.get(KEY+'sum')||{};kits=store.get(KEY+'kit')||{};
  Object.assign(PRE[0],W?{r:'Déjà lu',l:'Pas lu'}:{r:'Déjà vu',l:'Pas vu'});PRE[2].r=W?'À lire':'À voir';
- A=[];by={};hist=[];skip.clear();asked.clear();pack.ids=new Set();gN=null;pal=null;strip=[];ref=null;dirty=writing=false;list='vu|1';shown=60;$('#q').value='';$('#nudge').hidden=true;$('#left').textContent='Chargement du catalogue…';
- try{const d=CAT[w]??=W?window.WDATA||await fetch('webtoon.json').then(r=>r.json()):K?window.KDATA||await fetch('drama.json').then(r=>r.json()):window.DATA||await fetch('anime.json').then(r=>r.json());if(tok!==wtok)return;
+ A=[];by={};hist=[];skip.clear();asked.clear();pack.ids=new Set();gN=null;pal=null;strip=[];mine=new Map();ref=null;dirty=writing=false;list='vu|1';shown=60;$('#q').value='';$('#nudge').hidden=true;$('#left').textContent='Chargement du catalogue…';
+ try{const d=CAT[w]??=await getCat(w);if(tok!==wtok)return;
   A=d.map((r,p)=>{const [id,t,ro,ja,img,y,film,ep,min,n,g,st,on,c,es,alt,syn]=r;return{syn,id,t,ro,ja,img,y,film:!!film,ep,min,n,g,st,on:!!on,c,es,p,k:norm(t+' '+ro+' '+ja+' '+(alt||''))}});A.forEach(x=>by[x.id]=x);
-  await recover();if(tok!==wtok)return;if(MK())S.w=MK();if(POSTERS&&!W&&!K)await loadPack();if(tok!==wtok)return;
+  const sur=await recover();if(tok!==wtok)return;if(MK())S.w=MK();if(!sur)setTimeout(async()=>{const n=Object.keys(S.a).length;if(tok===wtok&&await recover()&&tok===wtok&&Object.keys(S.a).length!==n&&!drag&&!D.open)render()},5000);if(POSTERS&&!W&&!K)await loadPack();if(tok!==wtok)return;
+  if(POSTERS)await loadMine();if(tok!==wtok)return;
   if(ui.rev?.ids)ui.rev.ids=ui.rev.ids.filter(i=>by[i]); // titres retirés du catalogue
   if(Object.keys(S.a).length)mirror();recapPlay=page==='recap';render();$('main').scrollTop=0;cloud();if(!W&&!K&&!ui.intro&&!Object.keys(S.a).length)intro()
- }catch{if(tok===wtok)$('#left').textContent='Le catalogue n’a pas chargé. Recharge la page.'}}
+ }catch(e){if(tok===wtok)broken(w,e)}}
 (async()=>{let w=store.get('dejamonde');if(!w)try{w=await idb('monde')}catch{}world(w==='w'||w==='k'?w:'a')})();
 }
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.()</script></body></html>
