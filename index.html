@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Déjà vu"><meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" crossorigin href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f5f5f5);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#d4d4d4,#3a3a3a);--red:#c8102e;--red-t:#b00d27;--soft:light-dark(#f2f2f2,#1f1f1f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -43,7 +43,7 @@ main{flex:1;overflow:auto;position:relative}
 #stage{flex:1;position:relative;min-height:0;display:grid;place-items:center;touch-action:none;container-type:size}
 #hold{position:relative;height:100%;width:min(100cqw,480px,calc((100cqh - 78px)*.76))}
 .c{position:absolute;inset:0;perspective:1200px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
-.c.under{pointer-events:none}
+.c,.c *{pointer-events:none}#hold{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#card .chk,#card.flip .b .txt,#card.flip .b .txt *,#card.flip .b a,#card.flip .b button{pointer-events:auto}
 .in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .4s}
 .flip .in{transform:rotateY(180deg)}
 .f,.b{position:absolute;inset:0;overflow:hidden;background:var(--tint);transition:background-color .5s;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -4709,6 +4709,7 @@ label{display:block;font-weight:500;margin:12px 0}label>*{margin-top:5px;font-we
 /* ---------- Réglages ---------- */
 // Une page publiée sur Claude ne peut pas charger d'images externes : la version fichier, si.
 const POSTERS = !!window.DATA;
+const VERSION='31';
 // Deux mondes : les animés (Déjà vu) et les webtoons (Déjà lu). Chacun a ses listes, ses réglages et son code.
 let W=false,K=false,wtok=0;
 // Troisième monde : les K-dramas (K). Marque écrite dans les sauvegardes : 0 animés, 1 webtoons, 2 K-dramas.
@@ -4718,7 +4719,16 @@ const GEN=['Action','Aventure','Comédie','Drame','Fantasy','Horreur','Mystère'
 const COL=['#ff4b2b','#7a3fb0','#0fa3b1','#f7a81b','#1b1464','#e8467c','#3f9b57','#2f6fde','#c8102e','#ffd23f','#075e78','#ff9ec0','#8fd3ff','#6b8f2a'];
 const PRE=[{id:'vu',r:'Déjà vu',l:'Pas vu'},{id:'gout',src:'vu',side:1,r:"J'ai aimé",l:"J'ai pas aimé"},{id:'envie',src:'vu',side:-1,r:'À voir',l:'Pas intéressée'}];
 let KEY='dejavu1';const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+
+/* ---------- Journal des dernières actions, copiable depuis le récap ---------- */
+const LOG=store.get('dejalog')||[];let logT=0;
+function note(t){LOG.push(new Date().toTimeString().slice(0,8)+' '+t);if(LOG.length>60)LOG.splice(0,LOG.length-60);if(!logT)logT=setTimeout(()=>{logT=0;store.set('dejalog',LOG)},700)}
+note('ouverture '+VERSION);
+addEventListener('error',e=>{if(e.message)note('ERREUR '+e.message+' l.'+e.lineno)});addEventListener('unhandledrejection',e=>note('REJET '+(e.reason?.message||e.reason)));
+addEventListener('visibilitychange',()=>{note(document.hidden?'mise en veille':'retour');if(document.hidden)store.set('dejalog',LOG)});
+addEventListener('pointercancel',()=>note('geste annulé'),true);
+{let q=Date.now();setInterval(()=>{const n=Date.now();if(n-q>2500&&!document.hidden)note('GEL '+Math.round((n-q)/1000)+' s');q=n},1000)}
 
 /* ---------- État : a["tri|idAnimé"] = [1 droite / -1 gauche / 0 effacé, date] ---------- */
 // e[idAnimé] = [dernier épisode vu, date] ; 0 ou absent = vu en entier ou à jour
@@ -4742,9 +4752,11 @@ const part=x=>{const n=S.e[x.id]?.[0]||0;return n&&(!x.ep||n<x.ep)?n:0},seenEp=x
 let ref=null,tm=0,writing=false,dirty=false;
 let mir=0;
 // Copie de secours : un navigateur peut perdre localStorage quand l'app est ouverte comme un simple fichier.
-function mirror(){clearTimeout(mir);mir=setTimeout(()=>iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{}),60)}
+let recOk=false; // la copie de secours n'est réécrite qu'une fois relue
+function mirror(){clearTimeout(mir);if(!recOk)return;mir=setTimeout(()=>iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{}),60)}
 async function recover(){try{const o=await idb(PX()+'S');if(o&&merge(JSON.parse(o)))store.set(KEY,S);const u=await idb(PX()+'ui');if(u&&!store.get(KEY+'ui')){Object.assign(ui,JSON.parse(u));saveUi()}return true}catch{return false}}
-function save(){store.set(KEY,S);mirror();dirty=true;clearTimeout(tm);tm=setTimeout(push,1200)}
+let plein=0;
+function save(){if(!store.set(KEY,S)){note('stockage plein');if(Date.now()-plein>3e5){plein=Date.now();setTimeout(()=>{if(!D.open)open('<h2>Swipe pas enregistré</h2><p>Ton téléphone n’a plus de place pour l’app. Copie ton code maintenant dans Récap, envoie-le-toi, puis libère un peu de stockage.</p><button class="pri" data-x>J’ai compris</button>')},400)}}mirror();dirty=true;clearTimeout(tm);tm=setTimeout(push,1200)}
 async function push(){if(!ref||writing||!dirty)return;writing=true;dirty=false;try{await ref.set({v:1,json:JSON.stringify(S)})}catch{dirty=true}writing=false;if(dirty){clearTimeout(tm);tm=setTimeout(push,5000)}}
 async function cloud(){if(!window.claude?.use)return;const tok=wtok;try{const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=user&&await user.id();if(!db||!id)return;
  if(tok!==wtok)return;const r=db.doc('data/users/'+id+(W?'/lus':K?'/kdramas':'/swipes'));
@@ -4779,7 +4791,7 @@ const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 // Assombrit juste assez pour que le titre blanc reste lisible.
 const dark=c=>{let v=rgb(c);const L=v=>{const [r,g,b]=v.map(n=>(n/=255)<=.04045?n/12.92:((n+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};while(L(v)>.17)v=v.map(n=>n*.92);return 'rgb('+v.map(Math.round)+')'};
 async function packColor(id){const o=await idb('i'+id);return blobColor(new Blob([o.b],{type:o.t}))}
-async function blobColor(f){const b=await createImageBitmap(f);const k=document.createElement('canvas');k.width=k.height=24;const g=k.getContext('2d',{willReadFrequently:true});g.drawImage(b,0,0,24,24);
+async function blobColor(f){const b=await createImageBitmap(f);const k=document.createElement('canvas');k.width=k.height=24;const g=k.getContext('2d',{willReadFrequently:true});g.drawImage(b,0,0,24,24);b.close?.();
  const d=g.getImageData(0,0,24,24).data,m={};for(let i=0;i<d.length;i+=4){const [r,q,u]=[d[i],d[i+1],d[i+2]],s=Math.max(r,q,u)-Math.min(r,q,u),e=m[(r>>5)+','+(q>>5)+','+(u>>5)]??=[0,0,0,0,0];e[0]+=r;e[1]+=q;e[2]+=u;e[3]++;e[4]+=12+s}
  const w=Object.values(m).sort((a,b)=>b[4]-a[4])[0];return '#'+w.slice(0,3).map(n=>Math.round(n/w[3]).toString(16).padStart(2,'0')).join('')}
 let colBusy=false,colWait=0;const asked=new Set();
@@ -4860,6 +4872,7 @@ function queue(){const d=deck(ui.deck),R=rev(),f=d.src&&!R?{}:ui.fil;let q=(R?R.
  const now=q.filter(x=>!skip.has(d.id+x.id));return now.length?now:q}
 // Teinte légère de l'écran, seulement quand la vraie couleur de l'affiche est connue.
 function tint(x){const ok=x&&(known(x)||!POSTERS);document.body.style.setProperty('--tint',ok?`color-mix(in srgb,${col(x)} ${W?18:K?5:9}%,var(--bg))`:'var(--bg)')}
+const pre=new Set();
 function drawSwipe(){if(!deck(ui.deck))ui.deck='vu';const d=deck(ui.deck),q=queue();cur=q[0]||null;flipped=false;
  const V=rev();$('#deckBtn span').textContent=V?'Re-swipe : '+nameOf(V.k):d.r+' / '+d.l;$('#reBtn').hidden=!!V;$('#bR').textContent=d.r;$('#bL').textContent=d.l;
  $('#filBtn').hidden=!!d.src&&!V;$('#filBtn').classList.toggle('on',Object.values(ui.fil).some(Boolean));
@@ -4868,14 +4881,14 @@ function drawSwipe(){if(!deck(ui.deck))ui.deck='vu';const d=deck(ui.deck),q=queu
  if(V)$('#left').innerHTML=`Encore ${q.length} sur ${V.n}${V.mv?', '+V.mv+' changé'+(V.mv>1?'s':''):''}<button id="reEnd">Arrêter</button>`;
  tint(cur);if(cur&&!known(cur))getColors(q.slice(0,K?6:50));
  $('#hold').innerHTML=q.slice(0,2).reverse().map(x=>`<div class="c ${x===cur?'':'under'}" ${x===cur?'id="card"':'aria-hidden="true"'}>${face(x,d)}</div>`).join('');
- if(POSTERS)q.slice(2,5).filter(x=>x.img&&!pack.ids.has(x.id)).forEach(x=>{new Image().src=url(x,true)});
+ if(POSTERS)q.slice(2,5).filter(x=>x.img&&!pack.ids.has(x.id)).forEach(x=>{const u=url(x,true);if(pre.has(u))return;pre.add(u);if(pre.size>400)pre.clear();new Image().src=u});
  $('#hold').hidden=!cur;$('#done').hidden=!!cur;for(const b of ['#bL','#bR','#bF','#bS'])$(b).disabled=!cur;$('#bU').disabled=!hist.length;
  if(!cur&&V){const left=V.ids.length;$('#done').innerHTML=left?'<h2>Rien avec ces filtres</h2><p>Il te reste '+left+' cartes à revérifier.</p><button id="fno">Effacer les filtres</button>':`<h2>Liste revérifiée !</h2><p>${V.mv?V.mv+' titre'+(V.mv>1?'s ont':' a')+' changé de liste.':'Rien à changer, tu avais tout bon.'}</p><button class="pri" id="reEnd">Terminer</button>`}
  else if(!cur){const e=d.src&&!members(d.src+'|'+d.side).length,s=d.src&&deck(d.src);
   $('#done').innerHTML=e?`<h2>Rien à trier ici</h2><p>Ce tri utilise ta liste « ${esc(d.side>0?s.r:s.l)} », qui est vide.</p><button class="pri" data-go="${esc(d.src)}">La remplir</button>`:`<h2>Pile terminée !</h2><p>${R} « ${esc(d.r)} » dans cette liste.</p>${[d.id+'|-1',d.id+'|1'].filter(k=>members(k).length).map((k,i)=>`<button data-re="${esc(k)}" class="${i?'':'pri'}">Re-swiper mes « ${esc(nameOf(k))} » (${members(k).length})</button>`).join('')}<button id="other">Choisir un autre tri</button>`}
  const c=$('#card');if(c)bind(c)}
 function flip(){const c=$('#card');if(!c||busy)return;flipped=!flipped;c.classList.toggle('flip',flipped);if(flipped)fill(c.querySelector('.sum'),cur)}
-function go(v){const c=$('#card');if(!c||busy)return;busy=true;const d=ui.deck,x=cur;
+function go(v){note('swipe '+v);const c=$('#card');if(!c||busy)return;busy=true;busyT=Date.now();const d=ui.deck,x=cur;
  const R=rev();if(R){const old=S.a[d+'|'+x.id];R.ids=R.ids.filter(i=>i!==x.id);if(!v)R.ids.push(x.id);else{c.querySelector(v>0?'.st.r':'.st.l').style.opacity=1;if(old?.[0]!==v){R.mv++;put(d,x.id,v)}}hist.push({d,id:x.id,rv:R.k,old:v&&old?.[0]!==v?old:null});saveUi()}
  else if(v){const st=c.querySelector(v>0?'.st.r':'.st.l');st.style.opacity=1;hist.push({d,id:x.id,old:S.a[d+'|'+x.id]});put(d,x.id,v)}else{skip.add(d+x.id);hist.push({d,id:x.id,s:1})}
  c.style.transition='transform .28s ease-in';c.style.transform=v?`translate(${v*(innerWidth/2+260)}px,-20px) rotate(${v*22}deg)`:'translateY(110%) scale(.9)';
@@ -4887,17 +4900,18 @@ function nudge(){const n=members('vu|1').length;if(rev())return;if(ui.deck==='vu
  else if(POSTERS&&unsaved()>=100&&Object.keys(S.a).length>=(ui.remind||0)+100){ui.remind=Object.keys(S.a).length;saveUi();$('#nudge p').textContent='Déjà '+unsaved()+' swipes non sauvegardés. Tu veux les mettre à l’abri ?';$('#nGo').textContent='Sauvegarder';$('#nGo').dataset.k='save';$('#nudge').hidden=false}}
 
 /* ---------- Gestes ---------- */
-let drag=null;
-function bind(c){let lp;
- c.onpointerdown=e=>{if(busy||e.button||e.target.closest('a,button'))return;drag={x:e.clientX,y:e.clientY,dx:0,dy:0,id:e.pointerId,txt:!!e.target.closest('.txt')};try{c.setPointerCapture(e.pointerId)}catch{}c.style.transition='none';lp=setTimeout(()=>{if(drag&&!drag.mv){drag=null;flip()}},450)};
- c.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;if(Math.hypot(drag.dx,drag.dy)>9){drag.mv=true;clearTimeout(lp)}if(!drag.mv)return;
+let drag=null,busyT=0;
+let lp=0;
+function bind(c){const H=$('#hold');clearTimeout(lp);drag=null;
+ H.onpointerdown=e=>{if(busy&&Date.now()-busyT>1500){busy=false;drawSwipe();return}if(busy||e.button||!e.isPrimary||e.target.closest('a,button'))return;drag={x:e.clientX,y:e.clientY,dx:0,dy:0,id:e.pointerId,txt:!!e.target.closest('.txt')};if(e.pointerType==='mouse')try{H.setPointerCapture(e.pointerId)}catch{}c.style.transition='none';lp=setTimeout(()=>{if(drag&&!drag.mv){drag=null;flip()}},450)};
+ H.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;if(Math.hypot(drag.dx,drag.dy)>9){drag.mv=true;clearTimeout(lp)}if(!drag.mv)return;
   const up=!drag.txt&&-drag.dy>Math.abs(drag.dx);c.style.transform=up?`translateY(${Math.max(drag.dy/2,-70)}px)`:`translate(${drag.dx}px,${drag.txt?0:drag.dy/4}px) rotate(${drag.dx/16}deg)`;
   if(!flipped){c.querySelector('.st.r').style.opacity=up?0:Math.max(0,Math.min(1,drag.dx/90));c.querySelector('.st.l').style.opacity=up?0:Math.max(0,Math.min(1,-drag.dx/90))}};
  const end=ok=>()=>{clearTimeout(lp);if(!drag)return;const g=drag;drag=null;
   if(ok&&Math.abs(g.dx)>90&&Math.abs(g.dx)>Math.abs(g.dy))return go(Math.sign(g.dx));
   c.style.transition='transform .25s';c.style.transform='';c.querySelectorAll('.st').forEach(s=>s.style.opacity=0);
   if(ok&&!g.txt&&-g.dy>70&&-g.dy>Math.abs(g.dx))flip()};
- c.onpointerup=end(true);c.onpointercancel=end(false);c.oncontextmenu=e=>{if(!e.target.closest('a'))e.preventDefault()}}
+ H.onpointerup=end(true);H.onpointercancel=end(false);H.oncontextmenu=e=>{if(!e.target.closest('a'))e.preventDefault()}}
 
 /* ---------- Listes ---------- */
 const allLists=()=>decks().flatMap(d=>[[d.id+'|1',d.r],[d.id+'|-1',d.l]]);
@@ -4981,7 +4995,7 @@ function drawRecap(){if(pal)return drawPal();const v=members('vu|1'),n=v.length,
  <p class="meta">${W?`${v.filter(x=>x.on).length} en cours, ${v.filter(x=>!x.on).length} terminés. ${un} pas lus, ${A.length-n-un} cartes à trier. Les heures comptent 4 minutes par chapitre. Le nombre de chapitres date de décembre 2026, avec « environ » quand il est estimé. Arrêtée en route ? Touche le webtoon dans « Mes listes » pour préciser ton chapitre.`:`${K?'':pl(films,'film')+' et '+pl(n-films,'série')+'. '}${un} pas vus, ${A.length-n-un} cartes à trier. Les heures partent du principe que tu as tout vu ou que tu es à jour${K?'':', sans les films dérivés ni les épisodes spéciaux'}. Arrêtée en route ? Touche ${K?'le K-drama':'l’animé'} dans « Mes listes » pour préciser ton épisode.`}</p>`:'<button class="pri" data-p="swipe">Commencer à swiper</button>'}
  ${vs.length?'<h2>Tes tris</h2>'+vs.map(([d,r,l])=>`<div class="vs"><p><span>${esc(d.l)} ${l}</span><span>${esc(d.r)} ${r}</span></p><div><i style="width:${l/(l+r)*100}%"></i><i style="width:${r/(l+r)*100}%"></i></div></div>`).join(''):''}
  <h2>Sauvegarde</h2><p>${POSTERS?`Le fichier contient toutes tes listes ${W?'Déjà lu':K?'K-dramas':'Déjà vu'}, lisibles, et permet de tout retrouver si tu changes de téléphone.<br><b>${ui.saved?'Dernière sauvegarde le '+new Date(ui.saved).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'Pas encore de sauvegarde'}${unsaved()?', '+unsaved()+' changement'+(unsaved()>1?'s':'')+' depuis':''}.</b>`:'Copie ton code pour retrouver tes swipes sur un autre appareil ou dans l’autre version de l’app.'}</p>${POSTERS?'<p><button class="pri" id="file">Sauvegarder mes listes</button> <button id="rest">Restaurer un fichier</button><input id="restf" type="file" hidden aria-label="Fichier de sauvegarde"></p>':''}<button id="exp">Copier mon code</button> <button id="imp">Coller un code</button><p class="say" role="status" id="say"></p>${POSTERS&&!W&&!K?`<h2>Hors ligne</h2><p>${pack.ids.size?`Pack installé : ${pack.ids.size} affiches et leurs résumés sont dans ton appareil.`:'Importe ton pack pour avoir les affiches et les résumés sans internet.'}</p><button id="pk">${pack.ids.size?'Remplacer le pack':'Importer le pack'}</button><input id="pkf" type="file" hidden aria-label="Fichier du pack"><p class="say" role="status" id="pks"></p>`:''}
- <p class="meta">${W?`Catalogue tiré d’AniList (décembre 2026) et des séries de l’appli WEBTOON : ${A.length} titres, toutes plateformes, aucun -18. Chapitres : MangaBaka (CC BY-NC-SA 4.0). Couvertures : AniList et Kitsu.`:K?`${A.length} K-dramas. Données et affiches : TMDB et TVmaze (CC BY-SA). Résumés en français, souvent traduits automatiquement. Cette app utilise des données TMDB sans être approuvée ni certifiée par TMDB. Aucun contenu érotique, mais certaines séries sont violentes.`:`Catalogue tiré de MyAnimeList (décembre 2026) : ${A.length} séries et films, saisons regroupées. Couleurs : AniList.`}</p><p><button id="reIntro">Revoir la présentation</button></p></div>`;const play=recapPlay&&n>0&&!matchMedia('(prefers-reduced-motion:reduce)').matches;recapPlay=false;drawCode(play);bindCode();getColors(strip);if(play)countUp($('.big'),n,Math.min(1700,650+n*25))}
+ <p class="meta">${W?`Catalogue tiré d’AniList (décembre 2026) et des séries de l’appli WEBTOON : ${A.length} titres, toutes plateformes, aucun -18. Chapitres : MangaBaka (CC BY-NC-SA 4.0). Couvertures : AniList et Kitsu.`:K?`${A.length} K-dramas. Données et affiches : TMDB et TVmaze (CC BY-SA). Résumés en français, souvent traduits automatiquement. Cette app utilise des données TMDB sans être approuvée ni certifiée par TMDB. Aucun contenu érotique, mais certaines séries sont violentes.`:`Catalogue tiré de MyAnimeList (décembre 2026) : ${A.length} séries et films, saisons regroupées. Couleurs : AniList.`}</p><p><button id="reIntro">Revoir la présentation</button> <button id="jou">Copier le journal technique</button></p></div>`;const play=recapPlay&&n>0&&!matchMedia('(prefers-reduced-motion:reduce)').matches;recapPlay=false;drawCode(play);bindCode();getColors(strip);if(play)countUp($('.big'),n,Math.min(1700,650+n*25))}
 
 /* ---------- Le dé : recommandation à partir des goûts ---------- */
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -5108,10 +5122,11 @@ async function duoImg(){const P=pal,{pc,com}=compat(P),k=document.createElement(
 function openPal(q){pal=q;if(D.open)D.close();page='recap';render();$('main').scrollTop=0}
 
 /* ---------- Navigation et clics ---------- */
-function render(){if(!A.length){const e=$('[data-re0]');if(e&&!e.disabled)e.click();return}for(const p of ['swipe','dice','lists','recap'])$('#'+p).hidden=p!==page;document.querySelectorAll('nav button').forEach(b=>b.dataset.p===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+function render(){try{render0()}catch(e){console.error(e);note('AFFICHAGE '+e.message);ui.fil={};ui.df={};ui.rev=null;ui.revOn=false;ui.deck='vu';ui.dr=null;pal=null;try{render0()}catch(e){broken(PX()||'a',e)}}}
+function render0(){if(!A.length){const e=$('[data-re0]');if(e&&!e.disabled)e.click();return}for(const p of ['swipe','dice','lists','recap'])$('#'+p).hidden=p!==page;document.querySelectorAll('nav button').forEach(b=>b.dataset.p===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(page!=='swipe'&&page!=='dice')tint(null);page==='swipe'?drawSwipe():page==='dice'?drawDice():page==='lists'?drawLists():drawRecap()}
 function start(id,re){ui.deck=id;ui.revOn=!!re;saveUi();page='swipe';$('#nudge').hidden=true;if(D.open)D.close();render()}
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(b?.id==='sw'){if(!rolling&&!swT)picker($('#pick').hidden);return}picker(false);if(!b){if(e.target===D)D.close();return}const s=b.dataset;
+document.addEventListener('click',async e=>{const b=e.target.closest('button');note('touche '+(b?b.id||b.dataset.p||b.dataset.w||b.dataset.l||'bouton':'fond'));if(b?.id==='sw'){if(!rolling&&!swT)picker($('#pick').hidden);return}picker(false);if(!b){if(e.target===D)D.close();return}const s=b.dataset;
  if(s.w){if(!rolling&&!swT&&s.w!==(PX()||'a'))goWorld(s.w);return}
  if(s.p){recapPlay=s.p==='recap';pal=null;page=s.p;render();if(s.p==='recap')$('main').scrollTop=0}else if('x' in s)D.close();else if(s.go)start(s.go);else if(s.re)review(s.re);else if(s.pal){const q=readPal(ui.pals[s.pal].code);if(q)openPal(q)}else if(s.unpal){ui.pals.splice(+s.unpal,1);saveUi();dPal()}
  else if(s.re0){b.disabled=true;b.textContent='Chargement…';world(s.re0)}else if(s.img)pickImg(+s.img);else if(s.noimg)dropImg(+s.noimg);else if(s.l){list=s.l;shown=60;drawLists()}else if(s.a)dAnime(+s.a);
@@ -5128,7 +5143,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   case 'eall':S.e[s.i]=[0,Date.now()];save();render();dAnime(+s.i);break;
   case 'reBtn':dRe();break;case 'reList':review(list);break;case 'reEnd':if(!ui.rev?.ids.length)ui.rev=null;start(ui.deck);break;
   case 'next':if(step<2)intro(step+1);else{IN.close();start('vu')}break;case 'skip':IN.close();break;case 'reIntro':intro();break;
-  case 'cmp':dPal();break;case 'psend':sendPal();break;case 'pback':pal=null;recapPlay=true;render();$('main').scrollTop=0;break;
+  case 'cmp':dPal();break;case 'jou':{let u='';try{const q=await navigator.storage.estimate();u=Math.round(q.usage/1e5)/10+' Mo sur '+Math.round(q.quota/1e6)+' Mo'}catch{}const t='Déjà vu '+VERSION+' '+(PX()||'a')+' '+navigator.userAgent+'\n'+u+', '+Object.keys(S.a).length+' réponses\n'+LOG.join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Journal copié'}catch{open(`<h2>Journal</h2><textarea rows="10" readonly>${esc(t)}</textarea>`)}break}case 'psend':sendPal();break;case 'pback':pal=null;recapPlay=true;render();$('main').scrollTop=0;break;
   case 'pgo':{const q=readPal($('#pcode').value);if(!q){$('#perr').textContent=/D[VLK]1:/.test($('#pcode').value)&&!$('#pcode').value.includes(TAG()+':')?`Ce code est pour ${{V:'Déjà vu',L:'Déjà lu',K:'K-dramas'}[$('#pcode').value.match(/D([VLK])1:/)[1]]}. Change de monde avec le petit personnage du menu.`:'Je ne trouve pas de code dans ce message. Colle-le en entier.';break}const same=packIds(q.seen)===packIds(members('vu|1'));if(same){$('#perr').textContent='C’est ton propre code ! Il faut celui de ton pote.';break}
    ui.pals=[{name:q.name,code:$('#pcode').value.match(new RegExp(TAG()+':[\\s\\S]*:FIN'))?.[0]||TAG()+':'+encodeURI(q.name)+':'+packIds(q.seen)+':'+packIds(q.seen.filter(x=>q.like.has(x.id)))+':'+packIds(q.seen.filter(x=>q.no.has(x.id)))+':FIN'},...(ui.pals||[]).filter(z=>z.name!==q.name)].slice(0,20);saveUi();openPal(q);break}
   case 'pshare':share('Notre duo','Vos deux codes-barres et votre compatibilité',await duoImg(),W?'notre-duo-deja-lu.png':K?'notre-duo-k-dramas.png':'notre-duo-deja-vu.png');break;
@@ -5164,6 +5179,8 @@ function goWorld(w){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
  const b=$('#sw').getBoundingClientRect(),f=document.createElement('div');f.id='flash';f.setAttribute('aria-hidden','true');f.innerHTML=MO[w]+LIEU[w];f.style.cssText=`background:${TON[w]};--x:${b.x+b.width/2}px;--y:${b.y+b.height/2}px`;document.body.append(f);
  swT=setTimeout(()=>{world(w)},340);setTimeout(()=>{f.remove();swT=0},960)}
 const CAT={};
+// Redessine sans couper un geste, une animation ou une fenêtre ouverte.
+function calm(tok,k=0){if(tok!==wtok||k>40)return;if(busy||drag||flipped||rolling||D.open||IN.open||(page==='lists'&&document.activeElement===$('#q')))return setTimeout(()=>calm(tok,k+1),500);const y=$('main').scrollTop;render();$('main').scrollTop=y}
 async function getCat(w){const e={a:window.DATA,w:window.WDATA,k:window.KDATA}[w];if(e)return e;let err;
  for(let i=0;i<3;i++){try{const r=await lim(fetch({a:'anime.json',w:'webtoon.json',k:'drama.json'}[w],i?{cache:'reload'}:{}),20000);if(!r.ok)throw Error('réponse '+r.status);return await r.json()}catch(e){err=e;await new Promise(ok=>setTimeout(ok,500*(i+1)))}}throw err}
 // Échec : message clair, bouton pour réessayer, et les autres mondes restent accessibles.
@@ -5171,19 +5188,24 @@ function broken(w,e){A=[];by={};for(const p of ['dice','lists','recap'])$('#'+p)
  $('#done').innerHTML=`<h2>${LIEU[w]} n’a pas chargé</h2><p>Tes swipes sont en sécurité. Vérifie ta connexion, puis réessaie.</p><button class="pri" data-re0="${w}">Réessayer</button><p class="meta">${esc(e?.message||'')}</p>`}
 async function world(w){
  // On termine d'abord les sauvegardes du monde qu'on quitte.
- if(A.length){clearTimeout(mir);iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{});clearTimeout(tm);if(ref&&dirty)ref.set({v:1,json:JSON.stringify(S)}).catch(()=>{})}
- const tok=++wtok;W=w==='w';K=w==='k';colBusy=false;store.set('dejamonde',w);iput([['monde',w]]).catch(()=>{});document.documentElement.classList.toggle('lu',W);document.documentElement.classList.toggle('kd',K);$('meta[name=theme-color]')?.setAttribute('content',W?'#000000':K?'#fff1f4':'#ffffff');
+ if(A.length){clearTimeout(mir);if(recOk)iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{});clearTimeout(tm);if(ref&&dirty)ref.set({v:1,json:JSON.stringify(S)}).catch(()=>{})}
+ recOk=false;const tok=++wtok;W=w==='w';K=w==='k';colBusy=false;store.set('dejamonde',w);iput([['monde',w]]).catch(()=>{});document.documentElement.classList.toggle('lu',W);document.documentElement.classList.toggle('kd',K);$('meta[name=theme-color]')?.setAttribute('content',W?'#000000':K?'#fff1f4':'#ffffff');
  $('#sw').innerHTML=MO[w];$('#sw').setAttribute('aria-label','Changer de monde, tu es dans '+LIEU[w]);
  KEY=W?'dejalu1':K?'dejak1':'dejavu1';S=Object.assign({a:{},d:{},e:{}},store.get(KEY));if(MK())S.w=MK();ui=Object.assign({deck:'vu',fil:{},nudged:0},store.get(KEY+'ui'));cols=Object.assign({},store.get(KEY+'col'));sums=store.get(KEY+'sum')||{};kits=store.get(KEY+'kit')||{};
  Object.assign(PRE[0],W?{r:'Déjà lu',l:'Pas lu'}:{r:'Déjà vu',l:'Pas vu'});PRE[2].r=W?'À lire':'À voir';
  A=[];by={};hist=[];skip.clear();asked.clear();pack.ids=new Set();gN=null;pal=null;strip=[];mine=new Map();ref=null;dirty=writing=false;list='vu|1';shown=60;$('#q').value='';$('#nudge').hidden=true;$('#left').textContent='Chargement du catalogue…';
  try{const d=CAT[w]??=await getCat(w);if(tok!==wtok)return;
   A=d.map((r,p)=>{const [id,t,ro,ja,img,y,film,ep,min,n,g,st,on,c,es,alt,syn]=r;return{syn,id,t,ro,ja,img,y,film:!!film,ep,min,n,g,st,on:!!on,c,es,p,k:norm(t+' '+ro+' '+ja+' '+(alt||''))}});A.forEach(x=>by[x.id]=x);
-  const sur=await recover();if(tok!==wtok)return;if(MK())S.w=MK();if(!sur)setTimeout(async()=>{const n=Object.keys(S.a).length;if(tok===wtok&&await recover()&&tok===wtok&&Object.keys(S.a).length!==n&&!drag&&!D.open)render()},5000);if(POSTERS&&!W&&!K)await loadPack();if(tok!==wtok)return;
-  if(POSTERS)await loadMine();if(tok!==wtok)return;
-  if(ui.rev?.ids)ui.rev.ids=ui.rev.ids.filter(i=>by[i]); // titres retirés du catalogue
-  if(Object.keys(S.a).length)mirror();recapPlay=page==='recap';render();$('main').scrollTop=0;cloud();if(!W&&!K&&!ui.intro&&!Object.keys(S.a).length)intro()
+  if(MK())S.w=MK();const net=()=>{if(ui.rev?.ids)ui.rev.ids=ui.rev.ids.filter(i=>by[i])};net(); // titres retirés du catalogue
+  recapPlay=page==='recap';render();$('main').scrollTop=0;cloud();
+  // En arrière-plan : la copie de secours, le pack et les images choisies. L'app est déjà utilisable.
+  (async()=>{for(let k=0;k<6&&tok===wtok;k++){const n=Object.keys(S.a).length;if(await recover()){if(tok!==wtok)return;recOk=true;mirror();if(Object.keys(S.a).length!==n){net();calm(tok)}break}await new Promise(ok=>setTimeout(ok,3000))}
+   if(tok!==wtok)return;recOk=true;if(!W&&!K&&!ui.intro&&!Object.keys(S.a).length)intro();
+   if(POSTERS){if(!W&&!K)await loadPack();if(tok===wtok)await loadMine();if(tok===wtok&&(pack.ids.size||mine.size))calm(tok)}})()
  }catch(e){if(tok===wtok)broken(w,e)}}
 (async()=>{let w=store.get('dejamonde');if(!w)try{w=await idb('monde')}catch{}world(w==='w'||w==='k'?w:'a')})();
 }
-</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.()</script></body></html>
+</script><script>if('serviceWorker' in navigator){const S=navigator.serviceWorker,had=!!S.controller,show=()=>{if(document.getElementById('maj'))return;const b=document.createElement('div');b.id='maj';b.setAttribute('role','status');b.style.cssText='position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;max-width:460px;margin:auto;background:#111;color:#fff;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;outline:1px solid #fff';b.innerHTML='<span>Nouvelle version prête</span><button style="background:#fff;color:#111;border:0;min-height:44px;padding:0 16px">Recharger</button>';b.lastChild.onclick=()=>location.reload();document.body.append(b)};
+S.addEventListener('message',e=>e.data==='maj'&&show());S.addEventListener('controllerchange',()=>had&&show());S.register('sw.js').catch(()=>{})}
+navigator.storage?.persist?.();
+</script></body></html>
