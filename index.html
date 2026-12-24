@@ -4902,7 +4902,18 @@ async function saveFile(){const d=new Date(),name=(W?'deja-lu-':K?'k-dramas-':'d
  try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}}
  catch(e){if(e.name!=='AbortError')$('#say').textContent='La sauvegarde n’a pas marché. Utilise « Copier mon code ».';return}
  ui.saved=Date.now();saveUi();drawRecap();$('#say').textContent='Sauvegarde créée.'}
-function restore(t){const i=t.indexOf('{"a":'),j=t.lastIndexOf('}');if(i<0)throw 0;const o=JSON.parse(t.slice(i,j+1));if(!o.a||typeof o.a!=='object')throw 0;if((o.w||0)!==MK())throw Error('monde');merge(o);save()}
+// Lit un code même si la messagerie a changé les guillemets, coupé des lignes ou abîmé un morceau.
+function readCode(t){t=t.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g,'').replace(/&quot;/g,'"').replace(/[\u201c\u201d\u201e\u201f\u00ab\u00bb\u2033\uff02]|\u2018\u2018|\u2019\u2019/g,'"').replace(/[\u00a0\u202f]/g,' ').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\u2026/g,'...');
+ const ok=o=>o&&o.a&&typeof o.a==='object'?o:null,get=q=>{const m=q.match(/\{\s*"\s*a\s*"\s*:/);if(!m)return null;try{return ok(JSON.parse(q.slice(m.index,q.lastIndexOf('}')+1)))}catch{return null}};
+ const o=get(t)||get(t.replace(/[\r\n\t]+ ?>? ?/g,''))||get(t.replace(/\s+/g,''));if(o)return o;
+ // Code de comparaison (DV1…FIN) collé ici par erreur : on en tire les vus et les avis.
+ const p=t.replace(/\s+/g,'').match(/D([VLK])1:[^:]*:([0-9a-z-]*):([0-9a-z-]*):([0-9a-z-]*)/),r={a:{},d:{},e:{}},now=Date.now();
+ if(p){r.w={V:0,L:1,K:2}[p[1]];unpackIds(p[2]).forEach(i=>r.a['vu|'+i]=[1,now]);unpackIds(p[3]).forEach(i=>r.a['gout|'+i]=[1,now]);unpackIds(p[4]).forEach(i=>r.a['gout|'+i]=[-1,now]);return Object.keys(r.a).length?r:null}
+ // Dernier recours : on récupère les swipes un par un.
+ const q=t.replace(/\s+/g,'');for(const m of q.matchAll(/([a-z][a-z0-9]*)\|(\d+)[^0-9a-z\[]{0,6}\[(-?[01]),(\d{12,14})\]/gi))r.a[m[1].toLowerCase()+'|'+m[2]]=[+m[3],+m[4]];
+ for(const m of q.matchAll(/[^|\d](\d+)[^0-9a-z\[]{0,6}\[(\d{1,5}),(\d{12,14})\]/gi))r.e[m[1]]=[+m[2],+m[3]];
+ const w=q.match(/["']?w["']?:([12])\}?$/);if(w)r.w=+w[1];return Object.keys(r.a).length?r:null}
+function restore(t){const o=readCode(t);if(!o)throw 0;if((o.w||0)!==MK())throw Error('monde');const n=Object.keys(o.a).filter(k=>k.startsWith('vu|')&&o.a[k][0]).length;if(!n)throw 0;merge(o);save();return n}
 
 /* ---------- Récap ---------- */
 // Le total monte pendant que les rayures poussent, à chaque ouverture de l'onglet.
@@ -5103,8 +5114,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   case 'share':dShare();break;case 'send':send();break;
   case 'file':saveFile();break;case 'rest':$('#restf').click();break;
   case 'pk':$('#pkf').click();break;
-  case 'imp':open('<h2>Coller un code</h2><p>Tes swipes actuels sont gardés, le code s’y ajoute.</p><textarea id="code" rows="7" aria-label="Code"></textarea><p><button class="pri" id="impok">Importer</button></p><p class="say" id="ims" role="status"></p>');break;
-  case 'impok':try{restore($('#code').value);D.close();render();$('#say').textContent='Swipes importés.'}catch(x){$('#ims').textContent=x?.message==='monde'?'Ce code vient d’un autre monde. Change de monde avec le petit personnage du menu, puis recommence.':'Ce code n’est pas valide. Copie-le en entier et réessaie.'}break}});
+  case 'imp':open('<h2>Coller un code</h2><p>Tes swipes actuels sont gardés, le code s’y ajoute.</p><textarea id="code" rows="7" aria-label="Code" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea><p><button class="pri" id="impok">Importer</button></p><p class="say" id="ims" role="status"></p>');break;
+  case 'impok':try{const n=restore($('#code').value);D.close();render();$('#say').textContent='C’est bon, '+n+' swipes importés.'}catch(x){$('#ims').textContent=x?.message==='monde'?'Ce code vient d’un autre monde. Change de monde avec le petit personnage du menu, puis recommence.':'Je n’arrive pas à lire ce code ('+$('#code').value.length+' caractères reçus). Il doit contenir beaucoup de « vu| » suivis de chiffres.'}break}});
 D.addEventListener('close',()=>{if(page==='dice')drawDice()});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='ef'){const id=+e.target.dataset.i,n=Math.floor(+$('#en').value);if(!(n>0))return;S.e[id]=[by[id].ep&&n>=by[id].ep?0:n,Date.now()];save();render();dAnime(id);return}if(e.target.id!=='nf')return;const r=$('#nr').value.trim(),l=$('#nl').value.trim();if(!r||!l)return;const [src,side]=$('#nsrc').value.split('|'),id='p'+Date.now().toString(36);S.d[id]={src,side:+side,r,l,t:Date.now()};save();start(id)});
 document.addEventListener('change',async e=>{if(e.target.id==='restf'){const f=e.target.files[0];if(!f)return;try{restore(await f.text());drawRecap();$('#say').textContent='Tes listes sont restaurées.'}catch(x){$('#say').textContent=x?.message==='monde'?'Cette sauvegarde vient d’un autre monde. Change de monde avec le petit personnage du menu, puis recommence.':'Ce fichier n’est pas une sauvegarde de l’app.'}return}
