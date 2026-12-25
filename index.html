@@ -45,7 +45,7 @@ main{flex:1;overflow:auto;position:relative}
 .c{position:absolute;inset:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .c,.c *{pointer-events:none}#hold{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#card .chk,#card.flip .b .txt,#card.flip .b .txt *,#card.flip .b a,#card.flip .b button{pointer-events:auto}
 .in{position:absolute;inset:0}.flip .in{animation:tourne .34s ease-in-out}.c.back .in{animation:tourne2 .34s ease-in-out}@keyframes tourne{50%{transform:scaleX(.02)}}@keyframes tourne2{50%{transform:scaleX(.02)}}
-.b{visibility:hidden}.f,.b{transition:visibility 0s .17s,background-color .5s!important}.flip .b{visibility:visible}.flip .f{visibility:hidden}
+.b{visibility:hidden}.f,.b{transition:visibility 0s .17s!important}.flip .b{visibility:visible}.flip .f{visibility:hidden}
 .f,.b{position:absolute;inset:0;overflow:hidden;background:var(--tint);transition:background-color .5s;}
 .f{display:flex;flex-direction:column}
 .f .cov{position:relative;flex:1;inset:auto}
@@ -156,7 +156,7 @@ nav{justify-content:center}nav button{flex:1;max-width:150px;padding:0;border:0;
 nav [aria-current]{color:var(--ink);font-weight:700}
 nav{display:grid;grid-template-columns:1fr 1fr 60px 1fr 1fr;width:100%;max-width:660px;margin:0 auto;padding-left:6px;padding-right:6px}nav button{max-width:none;white-space:nowrap}@media(max-width:369px){nav button{font-size:12.5px}}
 nav #sw{flex:none;padding:0;justify-self:center;align-self:center;width:52px;height:50px;min-height:0;display:grid;place-items:center;color:var(--ink)}
-.mo{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;overflow:visible;animation:hop .5s ease-out}.mo g{fill:currentColor;stroke:none;transform-box:fill-box;transform-origin:center;animation:blink 5s 3}
+.mo{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;overflow:visible;animation:hop .5s ease-out}.mo g{fill:currentColor;stroke:none;transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
 .plate{position:relative}.chk{position:absolute;right:2px;bottom:12px;font-size:14px;color:var(--ink);background:var(--tint);padding:6px 0 6px 10px;text-underline-offset:4px}.b .lk{border:0;background:none;padding:0;min-height:0;font-size:15px;color:inherit;text-decoration:underline;float:right}
 .imsg{background:var(--ink);color:var(--bg);padding:12px 14px;margin:0 0 16px;overflow-wrap:anywhere}
 #pick{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;background:var(--bg);border:1px solid var(--ink)}#pick[hidden]{display:none}
@@ -4709,7 +4709,7 @@ label{display:block;font-weight:500;margin:12px 0}label>*{margin-top:5px;font-we
 /* ---------- Réglages ---------- */
 // Une page publiée sur Claude ne peut pas charger d'images externes : la version fichier, si.
 const POSTERS = !!window.DATA;
-const VERSION='33';
+const VERSION='34';
 // Deux mondes : les animés (Déjà vu) et les webtoons (Déjà lu). Chacun a ses listes, ses réglages et son code.
 let W=false,K=false,wtok=0;
 // Troisième monde : les K-dramas (K). Marque écrite dans les sauvegardes : 0 animés, 1 webtoons, 2 K-dramas.
@@ -4722,21 +4722,23 @@ let KEY='dejavu1';const $=s=>document.querySelector(s),esc=s=>String(s).replace(
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 
 /* ---------- Journal des dernières actions, copiable depuis le récap ---------- */
-const LOG=store.get('dejalog')||[];let logT=0;
-function note(t){LOG.push(new Date().toTimeString().slice(0,8)+' '+t);if(LOG.length>60)LOG.splice(0,LOG.length-60);if(!logT)logT=setTimeout(()=>{logT=0;store.set('dejalog',LOG)},700)}
+const LOG=[];let logT=0,logOk=false;const hms=t=>t?new Date(t).toTimeString().slice(0,8):'jamais';
+function note(t){LOG.push(new Date().toTimeString().slice(0,8)+' '+t);if(LOG.length>80)LOG.splice(0,LOG.length-80);if(!logT)logT=setTimeout(()=>{logT=0;if(logOk)iput([['log',LOG.slice()]]).catch(()=>{})},900)}
 note('ouverture '+VERSION);
 addEventListener('error',e=>{if(e.message)note('ERREUR '+e.message+' l.'+e.lineno)});addEventListener('unhandledrejection',e=>note('REJET '+(e.reason?.message||e.reason)));
-addEventListener('visibilitychange',()=>{note(document.hidden?'mise en veille':'retour');if(document.hidden)store.set('dejalog',LOG)});
+addEventListener('visibilitychange',()=>{note(document.hidden?'mise en veille':'retour');});
 addEventListener('pointercancel',()=>note('geste annulé'),true);
-let pdT=0;addEventListener('pointerdown',e=>{const t=e.target;pdT=Date.now();if(!t.closest?.('#hold'))note('doigt '+(t.id||t.dataset?.p||t.tagName)+' '+Math.round(e.clientX)+','+Math.round(e.clientY)+(visualViewport&&(visualViewport.offsetTop||visualViewport.scale!==1)?' vue '+Math.round(visualViewport.offsetTop)+' x'+visualViewport.scale.toFixed(2):''))},true);
-{let q=Date.now();setInterval(()=>{const n=Date.now();if(n-q>2500&&!document.hidden)note('GEL '+Math.round((n-q)/1000)+' s');q=n},1000)}
+let pdT=0,pdC=0,ima=Date.now();addEventListener('pointerdown',e=>{const t=e.target;pdT=Date.now();if(t.closest?.('#hold'))pdC++;else if(!t.closest?.('#hold'))note('doigt '+(t.id||t.dataset?.p||t.tagName)+' '+Math.round(e.clientX)+','+Math.round(e.clientY)+(visualViewport&&(visualViewport.offsetTop||visualViewport.scale!==1)?' vue '+Math.round(visualViewport.offsetTop)+' x'+visualViewport.scale.toFixed(2):''))},true);
+{let q=Date.now();setInterval(()=>{const n=Date.now();if(n-q>2500&&!document.hidden)note('GEL '+Math.round((n-q)/1000)+' s');q=n},1000);let k=false;
+ setInterval(()=>{if(document.hidden||!logOk)return;requestAnimationFrame(()=>ima=Date.now());if(k)return;k=true;lim(iput([['vie',[Date.now(),ima,pdT,pdC]]]),9000).catch(()=>note('signe de vie refusé')).then(()=>k=false)},3000);
+ setTimeout(async()=>{try{const [v,l]=await Promise.all([idb('vie'),idb('log')]);if(l)LOG.unshift(...l);if(v)LOG.push('   avant : app en vie '+hms(v[0])+', image '+hms(v[1])+', doigt '+hms(v[2])+' ('+v[3]+')')}catch{note('journal illisible')}logOk=true;note(matchMedia('(display-mode:standalone)').matches||navigator.standalone?'écran d’accueil':'onglet Safari')},0)}
 
 /* ---------- État : a["tri|idAnimé"] = [1 droite / -1 gauche / 0 effacé, date] ---------- */
 // e[idAnimé] = [dernier épisode vu, date] ; 0 ou absent = vu en entier ou à jour
 let S=Object.assign({a:{},d:{},e:{}},store.get(KEY));
 let ui=Object.assign({deck:'vu',fil:{},nudged:0},store.get(KEY+'ui'));
 let A=[],by={},hist=[],skip=new Set(),page='swipe',list='vu|1',shown=60,cur=null,flipped=false,busy=false;
-const saveUi=()=>{wrU=true;soon();mirror()};
+const saveUi=()=>{ui.at=Date.now();wrU=pU=true;soon();mirror()};
 const decks=()=>[...PRE,...Object.entries(S.d).filter(([,d])=>!d.del).map(([id,d])=>({id,...d}))];
 const deck=id=>decks().find(d=>d.id===id);
 const ans=(d,id)=>(S.a[d+'|'+id]||[0])[0];
@@ -4756,13 +4758,20 @@ let mir=0;
 let recOk=false; // la copie de secours n'est réécrite qu'une fois relue
 const FILE=location.protocol==='file:';
 function mirror(){clearTimeout(mir);if(!recOk||!FILE)return;mir=setTimeout(()=>iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{}),60)}
-async function recover(){if(!FILE&&store.get('dejarelu'+PX()))return true;try{const o=await idb(PX()+'S');if(o&&merge(JSON.parse(o)))store.set(KEY,S);const u=await idb(PX()+'ui');if(u&&!store.get(KEY+'ui')){Object.assign(ui,JSON.parse(u));saveUi()}if(!FILE)store.set('dejarelu'+PX(),1);return true}catch{return false}}
-let plein=0,wrT=0,wrS=false,wrU=false;
-function flush(){clearTimeout(wrT);wrT=0;const a=!wrS||store.set(KEY,S),b=!wrU||store.set(KEY+'ui',ui);wrS=wrU=false;
- if(!a||!b){note('stockage plein');if(Date.now()-plein>3e5){plein=Date.now();if(!D.open)open('<h2>Swipe pas enregistré</h2><p>Ton téléphone n’a plus de place pour l’app. Copie ton code maintenant dans Récap, envoie-le-toi, puis libère un peu de stockage.</p><button class="pri" data-x>J’ai compris</button>')}}}
-const soon=()=>{if(!wrT)wrT=setTimeout(flush,250)};
-addEventListener('pagehide',()=>flush());document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
-function save(){wrS=true;soon();mirror();dirty=true;clearTimeout(tm);tm=setTimeout(push,1200)}
+async function recover(){const px=PX(),tok=wtok;try{const [o,u]=await Promise.all([idb(px+'S'),idb(px+'ui')]);if(tok!==wtok)return false;
+ if(o&&merge(JSON.parse(o))){wrS=true;if(FILE)flush()}if(u){const v=JSON.parse(u);if((v.at||0)>(ui.at||0)||!store.get(KEY+'ui')){Object.assign(ui,v);wrU=true}}return true}catch{return false}}
+// Téléphone : écriture en arrière-plan (IndexedDB), qui ne fige jamais l'écran. localStorage, bloquant, ne sert qu'en quittant.
+let plein=0,wrT=0,wrS=false,wrU=false,pS=false,pU=false,ecr=false,recKo=false;const lsq=new Map();
+const tard=(k,v)=>{if(FILE)return store.set(k,v);lsq.set(k,v)};
+function flush(){clearTimeout(wrT);wrT=0;const a=!wrS||store.set(KEY,S),b=!wrU||store.set(KEY+'ui',ui);wrS=wrU=false;lsq.forEach((v,k)=>store.set(k,v));lsq.clear();
+ if(!a||!b)alerte()}
+function alerte(){note('stockage plein');if(Date.now()-plein>3e5){plein=Date.now();if(!D.open)open('<h2>Swipe pas enregistré</h2><p>Ton téléphone n’a plus de place pour l’app. Copie ton code maintenant dans Récap, envoie-le-toi, puis libère un peu de stockage.</p><button class="pri" data-x>J’ai compris</button>')}}
+async function persist(){wrT=0;if(FILE||recKo)return flush();if(!recOk||ecr)return soon();if(!pS&&!pU)return;
+ const px=PX(),rows=[];if(pS)rows.push([px+'S',JSON.stringify(S)]);if(pU)rows.push([px+'ui',JSON.stringify(ui)]);const s=pS,u=pU,tok=wtok;pS=pU=false;ecr=true;
+ try{await lim(iput(rows),4000)}catch(e){dbp=null;if(tok===wtok){pS=pS||s;pU=pU||u;if(e.message==='lent'){note('mémoire lente');soon(3000)}else flush()}}ecr=false;if(pS||pU)soon()}
+const soon=(ms=300)=>{if(!wrT)wrT=setTimeout(persist,ms)};
+addEventListener('pagehide',()=>flush());document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(pS||pU)soon(0)}});
+function save(){wrS=pS=true;soon();mirror();dirty=true;clearTimeout(tm);tm=setTimeout(push,1200)}
 async function push(){if(!ref||writing||!dirty)return;writing=true;dirty=false;try{await ref.set({v:1,json:JSON.stringify(S)})}catch{dirty=true}writing=false;if(dirty){clearTimeout(tm);tm=setTimeout(push,5000)}}
 async function cloud(){if(!window.claude?.use)return;const tok=wtok;try{const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=user&&await user.id();if(!db||!id)return;
  if(tok!==wtok)return;const r=db.doc('data/users/'+id+(W?'/lus':K?'/kdramas':'/swipes'));
@@ -4804,23 +4813,23 @@ let colBusy=false,colWait=0;const asked=new Set();
 // K-dramas : la couleur dominante est lue sur une petite version de l'affiche.
 async function kColors(L){if(colBusy)return;const tok=wtok,miss=L.filter(x=>!known(x)&&!asked.has(x.id)&&(x.img||kits[x.id]));if(!miss.length)return;colBusy=true;let ok=false;
  for(let i=0;i<miss.length&&tok===wtok;i+=8)await Promise.all(miss.slice(i,i+8).map(async x=>{asked.add(x.id);try{const q=await fetch(x.img?'https://image.tmdb.org/t/p/w92/'+x.img:small(kits[x.id]));if(!q.ok)return;const c=await blobColor(await q.blob());if(tok===wtok&&/^#[0-9a-f]{6}$/.test(c)){cols[x.id]=c;ok=true}}catch{}}));
- colBusy=false;if(tok===wtok&&ok){store.set(KEY+'col',cols);seenColors()}}
+ colBusy=false;if(tok===wtok&&ok){tard(KEY+'col',cols);seenColors()}}
 async function getColors(L){if(K&&POSTERS)return kColors(L);if(!POSTERS||colBusy||Date.now()<colWait)return;const tok=wtok;let miss=L.filter(x=>!known(x)&&!asked.has(x.id)&&x.id<9e6);if(!miss.length)return;colBusy=true;let ok=false;
  try{for(let i=0;i<miss.length;i+=50){const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:W?'query($i:[Int]){Page(perPage:50){media(id_in:$i,type:MANGA){idMal:id coverImage{color}}}}':'query($i:[Int]){Page(perPage:50){media(idMal_in:$i,type:ANIME){idMal coverImage{color}}}}',variables:{i:miss.slice(i,i+50).map(x=>x.id)}})});if(!r.ok){colWait=Date.now()+6e4;break}miss.slice(i,i+50).forEach(x=>asked.add(x.id));
   for(const m of (await r.json()).data.Page.media)if(tok===wtok&&/^#[0-9a-f]{6}$/i.test(m.coverImage?.color)){cols[m.idMal]=m.coverImage.color;ok=true}}}catch{colWait=Date.now()+6e4}
  if(tok!==wtok){colBusy=false;return}
  for(const x of miss)if(!cols[x.id]&&pack.ids.has(x.id))try{cols[x.id]=await packColor(x.id);ok=true}catch{}
- if(ok)store.set(KEY+'col',cols);colBusy=false;if(ok)seenColors()}
+ if(ok)tard(KEY+'col',cols);colBusy=false;if(ok)seenColors()}
 function seenColors(){if(page==='recap'&&$('#code'))drawCode();else if(page==='swipe')tint(cur);else if(page==='dice'&&by[ui.dr])tint(by[ui.dr])}
 
 /* ---------- Dessin d'une carte ---------- */
 // Webtoons : couverture AniList, sinon recherche du titre sur Kitsu (séries propres à l'appli WEBTOON).
 let kits={},kq=Promise.resolve();
-function kitsu(x){if(x.id in kits)return Promise.resolve(kits[x.id]);const tok=wtok;return kq=kq.then(async()=>{if(tok!==wtok)return 0;if(x.id in kits)return kits[x.id];let u=0;try{const q=await fetch('https://kitsu.io/api/edge/manga?page[limit]=5&fields[manga]=canonicalTitle,titles,abbreviatedTitles,posterImage,ageRating&filter[text]='+encodeURIComponent(x.t));if(!q.ok)return 0;const n=s=>norm(s||'').replace(/[^a-z0-9]/g,''),m=(await q.json()).data.map(d=>d.attributes).find(a=>[a.canonicalTitle,...Object.values(a.titles||{}),...(a.abbreviatedTitles||[])].some(t=>n(t)===n(x.t)));if(m&&m.ageRating!=='R18')u=m.posterImage?.large||0}catch{return 0}if(tok===wtok){kits[x.id]=u;store.set(KEY+'kit',kits)}return u})}
+function kitsu(x){if(x.id in kits)return Promise.resolve(kits[x.id]);const tok=wtok;return kq=kq.then(async()=>{if(tok!==wtok)return 0;if(x.id in kits)return kits[x.id];let u=0;try{const q=await fetch('https://kitsu.io/api/edge/manga?page[limit]=5&fields[manga]=canonicalTitle,titles,abbreviatedTitles,posterImage,ageRating&filter[text]='+encodeURIComponent(x.t));if(!q.ok)return 0;const n=s=>norm(s||'').replace(/[^a-z0-9]/g,''),m=(await q.json()).data.map(d=>d.attributes).find(a=>[a.canonicalTitle,...Object.values(a.titles||{}),...(a.abbreviatedTitles||[])].some(t=>n(t)===n(x.t)));if(m&&m.ageRating!=='R18')u=m.posterImage?.large||0}catch{return 0}if(tok===wtok){kits[x.id]=u;tard(KEY+'kit',kits)}return u})}
 // K-dramas sans affiche dans le catalogue : TVmaze, seulement si la série est coréenne et que le titre ou l'année correspond.
 const small=u=>u.replace('original_untouched','medium_portrait');
 function tvmaze(x){if(x.id in kits)return Promise.resolve(kits[x.id]);const tok=wtok;return kq=kq.then(async()=>{if(tok!==wtok)return 0;if(x.id in kits)return kits[x.id];let u=0;try{const q=await fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(x.t));if(!q.ok)return 0;const n=s=>norm(s||'').replace(/[^a-z0-9]/g,''),L=(await q.json()).map(e=>e.show).filter(s=>s.language==='Korean'&&Math.abs(+(s.premiered||'0').slice(0,4)-x.y)<=1),m=L.find(s=>n(s.name)===n(x.t))||L[0];
- if(m){u=m.image?.original||0;const t=plainText(m.summary||'').trim();if(t&&tok===wtok&&!x.syn){sums[x.id]=t;store.set(KEY+'sum',sums)}}}catch{return 0}if(tok===wtok){kits[x.id]=u;store.set(KEY+'kit',kits)}return u})}
+ if(m){u=m.image?.original||0;const t=plainText(m.summary||'').trim();if(t&&tok===wtok&&!x.syn){sums[x.id]=t;tard(KEY+'sum',sums)}}}catch{return 0}if(tok===wtok){kits[x.id]=u;tard(KEY+'kit',kits)}return u})}
 const late=i=>{const x=by[i.dataset.k];delete i.dataset.k;i.dataset.kt=1;if(!x)return i.remove();(K?tvmaze:kitsu)(x).then(u=>u&&/^https:\/\/(media\.kitsu\.(app|io)|static\.tvmaze\.com)\//.test(u)?(i.src=K&&i.closest('.mini,#cube')?small(u):u,K&&!known(x)&&x===cur&&getColors([x])):i.remove())};
 const url=(x,l)=>K?'https://image.tmdb.org/t/p/'+(l?'w500/':'w185/')+x.img:W?'https://s4.anilist.co/file/anilistcdn/media/manga/cover/'+(x.img.startsWith('m/')?'medium/'+x.img.slice(2):(l?'large/':'medium/')+x.img):'https://cdn.myanimelist.net/images/anime/'+(l?x.img.replace(/\.(\w+)$/,'l.$1'):x.img);
 // Images choisies par l'utilisatrice : gardées sur l'appareil, par monde.
@@ -4830,7 +4839,7 @@ async function loadMine(){const tok=wtok,ids=await idb('mine'+PX()).catch(()=>[]
 function pickImg(id){const f=document.createElement('input');f.type='file';f.accept='image/*';f.id='pimg';f.hidden=true;document.body.append(f);f.onchange=async()=>{const file=f.files[0];f.remove();if(!file)return;const tok=wtok;
   try{const u=URL.createObjectURL(file),im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=ko;im.src=u});const k=document.createElement('canvas'),s=Math.min(1,700/Math.max(im.naturalWidth,im.naturalHeight*.7));k.width=Math.round(im.naturalWidth*s);k.height=Math.round(im.naturalHeight*s);k.getContext('2d').drawImage(im,0,0,k.width,k.height);URL.revokeObjectURL(u);
    const b=await new Promise(ok=>k.toBlob(ok,'image/jpeg',.85));if(tok!==wtok)return;store.set('dejaidb'+PX(),1);const buf=await b.arrayBuffer();mine.set(id,URL.createObjectURL(b));const avant=await idb('mine'+PX()).catch(()=>[])||[];await iput([[mkey(id),buf],['mine'+PX(),[...new Set([...avant,...mine.keys()])]]]);
-   try{cols[id]=await blobColor(b);by[id].c=cols[id];store.set(KEY+'col',cols)}catch{}
+   try{cols[id]=await blobColor(b);by[id].c=cols[id];tard(KEY+'col',cols)}catch{}
    if(D.open)dAnime(id);render()}catch{open('<h2>Image refusée</h2><p>Je n’ai pas réussi à garder cette image. Essaie avec une capture d’écran, ou libère un peu de place sur ton téléphone.</p>')}};f.click()}
 async function dropImg(id){mine.delete(id);await iput([['mine'+PX(),[...mine.keys()]],[mkey(id),null]]).catch(()=>{});if(D.open)dAnime(id);render()}
 function cover(x,big){const n=x.t.length,s=big?(n<12?58:n<26?44:32):(n<14?19:n<34?16:14);
@@ -4848,7 +4857,7 @@ let sums=store.get(KEY+'sum')||{};let ask;
 async function french(t){t=t.replace(/\s*[([](Source|Written by)[^)\]]*[)\]]\s*$/i,'').replace(/\s+/g,' ');let s='';for(const p of t.match(/[^.!?]+[.!?]+["”']?\s*|[^.!?]+$/g)||[t]){if(s&&(s+p).length>470)break;s+=p}s=s.trim().slice(0,480);
  try{const j=await(await fetch('https://api.mymemory.translated.net/get?langpair=en|fr&q='+encodeURIComponent(s))).json();if(+j.responseStatus===200&&!j.quotaFinished&&j.responseData.translatedText)return plainText(j.responseData.translatedText)}catch{}return t}
 const plainText=h=>new DOMParser().parseFromString(h,'text/html').body.textContent;
-async function summary(x){if(x.syn)return x.syn;if(sums[x.id])return sums[x.id];if(K&&POSTERS){delete kits[x.id];await tvmaze(x);if(sums[x.id])return sums[x.id];throw 0}let t='';const tok=wtok,keep=v=>{if(tok===wtok){sums[x.id]=v;store.set(KEY+'sum',sums)}return v};if(pack.ids.has(x.id)){t=await idb('s'+x.id).catch(()=>'');if(t)return t}
+async function summary(x){if(x.syn)return x.syn;if(sums[x.id])return sums[x.id];if(K&&POSTERS){delete kits[x.id];await tvmaze(x);if(sums[x.id])return sums[x.id];throw 0}let t='';const tok=wtok,keep=v=>{if(tok===wtok){sums[x.id]=v;tard(KEY+'sum',sums)}return v};if(pack.ids.has(x.id)){t=await idb('s'+x.id).catch(()=>'');if(t)return t}
  if(POSTERS){const plain=h=>new DOMParser().parseFromString(String(h).replace(/<br\s*\/?>/g,'\n'),'text/html').body.textContent.trim();
   if(W){if(x.id<9e6)try{const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:'query($i:Int){Media(id:$i,type:MANGA){description}}',variables:{i:x.id}})});t=plain((await r.json()).data.Media.description||'')}catch{}
    if(!t)try{const n=s=>norm(s||'').replace(/[^a-z0-9]/g,''),a=(await(await fetch('https://kitsu.io/api/edge/manga?page[limit]=5&filter[text]='+encodeURIComponent(x.t))).json()).data.map(d=>d.attributes).find(a=>[a.canonicalTitle,...Object.values(a.titles||{})].some(q=>n(q)===n(x.t)));t=a?plain(a.synopsis||''):''}catch{}
@@ -4878,6 +4887,7 @@ function queue(){const d=deck(ui.deck),R=rev(),f=d.src&&!R?{}:ui.fil;let q=(R?R.
  const now=q.filter(x=>!skip.has(d.id+x.id));return now.length?now:q}
 // Teinte légère de l'écran, seulement quand la vraie couleur de l'affiche est connue.
 function tint(x){const ok=x&&(known(x)||!POSTERS);document.body.style.setProperty('--tint',ok?`color-mix(in srgb,${col(x)} ${W?18:K?5:9}%,var(--bg))`:'var(--bg)')}
+$('#stage').addEventListener('touchstart',e=>{const x=e.touches[0].clientX;if((x<32||x>innerWidth-32)&&!e.target.closest('a,button'))e.preventDefault()},{passive:false});
 const pre=new Set();
 function drawSwipe(){if(!deck(ui.deck))ui.deck='vu';const d=deck(ui.deck),q=queue();cur=q[0]||null;flipped=false;
  const V=rev();$('#deckBtn span').textContent=V?'Re-swipe : '+nameOf(V.k):d.r+' / '+d.l;$('#reBtn').hidden=!!V;$('#bR').textContent=d.r;$('#bL').textContent=d.l;
@@ -5204,7 +5214,7 @@ function broken(w,e){A=[];by={};for(const p of ['dice','lists','recap'])$('#'+p)
 async function world(w){
  // On termine d'abord les sauvegardes du monde qu'on quitte.
  if(A.length){clearTimeout(mir);if(recOk&&FILE)iput([[PX()+'S',JSON.stringify(S)],[PX()+'ui',JSON.stringify(ui)]]).catch(()=>{});clearTimeout(tm);if(ref&&dirty)ref.set({v:1,json:JSON.stringify(S)}).catch(()=>{})}
- flush();recOk=false;const tok=++wtok;W=w==='w';K=w==='k';colBusy=false;store.set('dejamonde',w);if(FILE)iput([['monde',w]]).catch(()=>{});document.documentElement.classList.toggle('lu',W);document.documentElement.classList.toggle('kd',K);$('meta[name=theme-color]')?.setAttribute('content',W?'#000000':K?'#fff1f4':'#ffffff');
+ flush();pS=pU=recOk=recKo=false;const tok=++wtok;W=w==='w';K=w==='k';colBusy=false;store.set('dejamonde',w);if(FILE)iput([['monde',w]]).catch(()=>{});document.documentElement.classList.toggle('lu',W);document.documentElement.classList.toggle('kd',K);$('meta[name=theme-color]')?.setAttribute('content',W?'#000000':K?'#fff1f4':'#ffffff');
  $('#sw').innerHTML=MO[w];$('#sw').setAttribute('aria-label','Changer de monde, tu es dans '+LIEU[w]);
  KEY=W?'dejalu1':K?'dejak1':'dejavu1';S=Object.assign({a:{},d:{},e:{}},store.get(KEY));if(MK())S.w=MK();ui=Object.assign({deck:'vu',fil:{},nudged:0},store.get(KEY+'ui'));cols=Object.assign({},store.get(KEY+'col'));sums=store.get(KEY+'sum')||{};kits=store.get(KEY+'kit')||{};
  Object.assign(PRE[0],W?{r:'Déjà lu',l:'Pas lu'}:{r:'Déjà vu',l:'Pas vu'});PRE[2].r=W?'À lire':'À voir';
@@ -5215,7 +5225,7 @@ async function world(w){
   recapPlay=page==='recap';render();$('main').scrollTop=0;cloud();
   // En arrière-plan : la copie de secours, le pack et les images choisies. L'app est déjà utilisable.
   (async()=>{for(let k=0;k<6&&tok===wtok;k++){const n=Object.keys(S.a).length;if(await recover()){if(tok!==wtok)return;recOk=true;mirror();if(Object.keys(S.a).length!==n){net();calm(tok)}break}await new Promise(ok=>setTimeout(ok,3000))}
-   if(tok!==wtok)return;recOk=true;if(!W&&!K&&!ui.intro&&!Object.keys(S.a).length)intro();
+   if(tok!==wtok)return;if(FILE)recOk=true;else if(!recOk){recKo=true;note('mémoire muette')}if(!W&&!K&&!ui.intro&&!Object.keys(S.a).length)intro();
    if(POSTERS){const q='dejaidb'+PX();if(store.get(q)===0)return;try{const a=await idb('mine'+PX()),b=!W&&!K&&await idb('ids');if(!a?.length&&!b?.length){store.set(q,0);return}}catch{note('mémoire lente');return}if(tok!==wtok)return;
     if(!W&&!K)await loadPack();if(tok===wtok)await loadMine();if(tok===wtok&&(pack.ids.size||mine.size))calm(tok)}})()
  }catch(e){if(tok===wtok)broken(w,e)}}
