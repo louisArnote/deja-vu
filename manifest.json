@@ -1,6 +1,6 @@
 {
   "name": "Déjà vu", "short_name": "Déjà vu", "lang": "fr",
-  "description": "Swipe les animés que tu as déjà vus et les webtoons que tu as déjà lus, et tes K-dramas",
+  "description": "Swipe les animés que tu as déjà vus et les webtoons que tu as déjà lus, tes K-dramas et tes séries",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#ffffff", "theme_color": "#ffffff",
   "icons": [
